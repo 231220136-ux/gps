@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cetak Laporan Inventori — StockAdmin</title>
+    <meta name="description" content="Laporan formal inventori barang toko dalam format A4 siap cetak.">
+
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        /* ─── RESET ──────────────────────────────── */
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        /* ─── SCREEN PREVIEW ─────────────────────── */
+        body {
+            background: #e5e7eb;
+            font-family: 'Inter', 'Times New Roman', serif;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 6rem 1rem 3rem; /* ruang untuk action bar di atas */
+        }
+
+        /* ─── FLOATING ACTION BAR ────────────────── */
+        #actionBar {
+            display: none; /* tampil setelah data dimuat */
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 1000;
+            background: #1e293b;
+            padding: 0.65rem 2rem;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.25);
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+        }
+        .action-bar-title {
+            color: #f1f5f9;
+            font-size: 0.9rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .action-bar-title span.badge {
+            background: #22c55e;
+            color: #fff;
+            font-size: 0.68rem;
+            padding: 0.15rem 0.55rem;
+            border-radius: 99px;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+        }
+        .action-bar-btns {
+            display: flex;
+            gap: 0.6rem;
+            align-items: center;
+        }
+        .btn-action {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            padding: 0.5rem 1.25rem;
+            border-radius: 8px;
+            font-family: 'Inter', sans-serif;
+            font-size: 0.85rem;
+            font-weight: 600;
+            cursor: pointer;
+            border: none;
+            transition: all 0.15s;
+            text-decoration: none;
+        }
+        .btn-action.print {
+            background: #22c55e;
+            color: #fff;
+        }
+        .btn-action.print:hover { background: #16a34a; }
+        .btn-action.back {
+            background: #334155;
+            color: #cbd5e1;
+            border: 1px solid #475569;
+        }
+        .btn-action.back:hover { background: #475569; color: #fff; }
+
+        /* ─── LOADING STATE ──────────────────────── */
+        #loadingOverlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.55);
+            z-index: 9999;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 1rem;
+            color: #fff;
+            font-family: 'Inter', sans-serif;
+        }
+        .spinner {
+            width: 44px;
+            height: 44px;
+            border: 4px solid rgba(255,255,255,0.3);
+            border-top-color: #fff;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* ─── ERROR STATE ────────────────────────── */
+        #errorBox {
+            display: none;
+            background: #fef2f2;
+            border: 1px solid #fca5a5;
+            color: #b91c1c;
+            padding: 1.25rem 1.5rem;
+            border-radius: 10px;
+            font-size: 0.9rem;
+            max-width: 480px;
+            text-align: center;
+            margin: 2rem auto;
+        }
+
+        /* ─── A4 PAPER ───────────────────────────── */
+        #paper {
+            width: 210mm;
+            min-height: 297mm;
+            background: #ffffff;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.18);
+            padding: 20mm 20mm 25mm;
+            position: relative;
+            font-size: 10pt;
+            color: #000000;
+            line-height: 1.5;
+        }
+
+        /* ─── KOP SURAT ──────────────────────────── */
+        .kop-surat {
+            border-bottom: 3px double #000;
+            padding-bottom: 10px;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+        .kop-logo {
+            width: 60px;
+            height: 60px;
+            border: 2px solid #000;
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            font-size: 1.8rem;
+        }
+        .kop-info { flex: 1; }
+        .kop-nama-instansi {
+            font-size: 16pt;
+            font-family: 'Playfair Display', 'Times New Roman', serif;
+            font-weight: 700;
+            letter-spacing: 0.03em;
+            color: #000;
+            line-height: 1.2;
+        }
+        .kop-alamat {
+            font-size: 8.5pt;
+            color: #333;
+            margin-top: 2px;
+        }
+        .kop-kontak {
+            font-size: 8pt;
+            color: #555;
+            margin-top: 1px;
+        }
+        .kop-thin-line {
+            border: none;
+            border-top: 1px solid #000;
+            margin-top: 4px;
+        }
+
+        /* ─── JUDUL LAPORAN ──────────────────────── */
+        .judul-laporan {
+            text-align: center;
+            margin: 16px 0 6px;
+        }
+        .judul-laporan h1 {
+            font-size: 13pt;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            color: #000;
+            text-decoration: underline;
+        }
+        .judul-laporan .sub-judul {
+            font-size: 9pt;
+            color: #333;
+            margin-top: 2px;
+        }
+
+        /* ─── INFO META ──────────────────────────── */
+        .info-meta {
+            margin: 10px 0 14px;
+            font-size: 9pt;
+            color: #222;
+        }
+        .info-meta table { border: none; }
+        .info-meta td { padding: 1px 4px; }
+        .info-meta td:first-child { width: 110px; font-weight: 600; }
+        .info-meta td:nth-child(2) { width: 10px; }
+
+        /* ─── TABEL BARANG ───────────────────────── */
+        .tabel-barang {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 6px;
+            font-size: 9.5pt;
+        }
+        .tabel-barang thead tr {
+            background: #000;
+            color: #fff;
+        }
+        .tabel-barang th {
+            padding: 6px 8px;
+            text-align: left;
+            font-weight: 700;
+            font-size: 8.5pt;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            border: 1px solid #000;
+        }
+        .tabel-barang th.center { text-align: center; }
+        .tabel-barang th.right  { text-align: right; }
+
+        .tabel-barang td {
+            padding: 5px 8px;
+            border: 1px solid #555;
+            vertical-align: middle;
+            color: #000;
+        }
+        .tabel-barang td.center { text-align: center; }
+        .tabel-barang td.right  { text-align: right; font-variant-numeric: tabular-nums; }
+
+        .tabel-barang tbody tr:nth-child(even) { background: #f2f2f2; }
+        .tabel-barang tbody tr:last-child td { border-bottom: 2px solid #000; }
+
+        /* ─── BARIS TOTAL ────────────────────────── */
+        .row-total td {
+            background: #000 !important;
+            color: #fff !important;
+            font-weight: 700;
+            border-color: #000 !important;
+            padding: 6px 8px !important;
+        }
+        .row-total td.right { text-align: right; }
+
+        /* ─── RINGKASAN ──────────────────────────── */
+        .ringkasan {
+            margin-top: 16px;
+            border: 1px solid #000;
+            padding: 10px 14px;
+            font-size: 9pt;
+        }
+        .ringkasan-title {
+            font-weight: 700;
+            font-size: 9.5pt;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            border-bottom: 1px solid #000;
+            padding-bottom: 5px;
+            margin-bottom: 8px;
+        }
+        .ringkasan-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 4px 24px;
+        }
+        .ringkasan-item {
+            display: flex;
+            justify-content: space-between;
+            font-size: 8.5pt;
+        }
+        .ringkasan-item span:first-child { color: #333; }
+        .ringkasan-item span:last-child { font-weight: 600; }
+        .ringkasan-item.highlight span { font-weight: 700; font-size: 9.5pt; }
+
+        /* ─── TANDA TANGAN ───────────────────────── */
+        .tanda-tangan {
+            margin-top: 28px;
+            display: flex;
+            justify-content: flex-end;
+        }
+        .ttd-box {
+            text-align: center;
+            font-size: 9pt;
+            min-width: 180px;
+        }
+        .ttd-box .ttd-kota-tanggal {
+            margin-bottom: 4px;
+            color: #222;
+        }
+        .ttd-box .ttd-jabatan {
+            font-weight: 600;
+            margin-bottom: 56px; /* ruang tanda tangan */
+        }
+        .ttd-box .ttd-nama {
+            font-weight: 700;
+            border-top: 1px solid #000;
+            padding-top: 4px;
+        }
+        .ttd-box .ttd-nip {
+            font-size: 8pt;
+            color: #444;
+        }
+
+        /* ─── CATATAN KAKI ───────────────────────── */
+        .catatan-kaki {
+            position: absolute;
+            bottom: 12mm;
+            left: 20mm;
+            right: 20mm;
+            border-top: 1px solid #999;
+            padding-top: 6px;
+            display: flex;
+            justify-content: space-between;
+            font-size: 7.5pt;
+            color: #666;
+        }
+
+        /* ─── PRINT STYLES ───────────────────────── */
+        @media print {
+            body {
+                background: none;
+                padding: 0;
+                margin: 0;
+            }
+            #paper {
+                box-shadow: none;
+                width: 100%;
+                margin: 0;
+                padding: 15mm 18mm 20mm;
+            }
+            #loadingOverlay { display: none !important; }
+            #actionBar      { display: none !important; }
+        }
+
+        @page {
+            size: A4;
+            margin: 0;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ─── FLOATING ACTION BAR ───────────────────── -->
+    <div id="actionBar">
+        <div class="action-bar-title">
+            <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="#22c55e" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+            </svg>
+            Laporan Inventori Siap Cetak
+            <span class="badge">PRATINJAU</span>
+        </div>
+        <div class="action-bar-btns">
+            <a href="javascript:history.back()" class="btn-action back">
+                <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
+                </svg>
+                Kembali
+            </a>
+            <button class="btn-action print" onclick="window.print()">
+                <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/>
+                </svg>
+                🖨️ Cetak Sekarang
+            </button>
+        </div>
+    </div>
+
+    <!-- Loading Overlay -->
+    <div id="loadingOverlay">
+        <div class="spinner"></div>
+        <span>Memuat data laporan...</span>
+    </div>
+
+    <!-- Error Box (shown if auth fails) -->
+    <div id="errorBox">
+        <strong>⚠️ Akses Ditolak</strong><br>
+        <span id="errorMsg">Token tidak valid. Silakan login ulang.</span><br><br>
+        <a href="login.html" style="color:#b91c1c;font-weight:600;">→ Kembali ke Login</a>
+    </div>
+
+    <!-- ─── KERTAS A4 ──────────────────────────────── -->
+    <div id="paper" style="display:none;">
+
+        <!-- KOP SURAT -->
+        <div class="kop-surat">
+            <div class="kop-logo">🏪</div>
+            <div class="kop-info">
+                <div class="kop-nama-instansi">TOKO STOCKADMIN</div>
+                <div class="kop-alamat">Jl. Raya Inventori No. 1, Kec. Pusat, Kota Administrasi, 12345</div>
+                <div class="kop-kontak">Telp: (021) 1234-5678 &nbsp;|&nbsp; Email: admin@stockadmin.id &nbsp;|&nbsp; Web: stockadmin.id</div>
+                <hr class="kop-thin-line">
+            </div>
+        </div>
+
+        <!-- JUDUL LAPORAN -->
+        <div class="judul-laporan">
+            <h1>Laporan Inventori Barang</h1>
+            <div class="sub-judul">Dokumen Resmi — Dicetak oleh Sistem StockAdmin</div>
+        </div>
+
+        <!-- INFO META -->
+        <div class="info-meta">
+            <table>
+                <tr>
+                    <td>Nomor Laporan</td>
+                    <td>:</td>
+                    <td id="nomorLaporan">LAP/INV/—</td>
+                </tr>
+                <tr>
+                    <td>Tanggal Cetak</td>
+                    <td>:</td>
+                    <td id="tanggalCetak">—</td>
+                </tr>
+                <tr>
+                    <td>Dicetak Oleh</td>
+                    <td>:</td>
+                    <td id="dicetakOleh">—</td>
+                </tr>
+                <tr>
+                    <td>Jenis Laporan</td>
+                    <td>:</td>
+                    <td>Data Inventori Barang — Seluruh Periode</td>
+                </tr>
+            </table>
+        </div>
+
+        <!-- TABEL BARANG -->
+        <table class="tabel-barang">
+            <thead>
+                <tr>
+                    <th class="center" style="width:36px;">No</th>
+                    <th>Nama Barang</th>
+                    <th class="right" style="width:130px;">Harga Satuan (Rp)</th>
+                    <th class="right" style="width:130px;">Nilai Aset (Rp)</th>
+                </tr>
+            </thead>
+            <tbody id="tabelIsiLaporan">
+                <!-- Diisi oleh JavaScript -->
+            </tbody>
+            <tfoot id="tabelFoot">
+                <!-- Baris Total -->
+            </tfoot>
+        </table>
+
+        <!-- RINGKASAN AGREGAT -->
+        <div class="ringkasan">
+            <div class="ringkasan-title">Ringkasan Agregat</div>
+            <div class="ringkasan-grid">
+                <div class="ringkasan-item">
+                    <span>Total Jenis Barang</span>
+                    <span id="rsTotal">—</span>
+                </div>
+                <div class="ringkasan-item highlight">
+                    <span>Total Harga Aset</span>
+                    <span id="rsTotalHarga">—</span>
+                </div>
+                <div class="ringkasan-item">
+                    <span>Harga Tertinggi</span>
+                    <span id="rsMax">—</span>
+                </div>
+                <div class="ringkasan-item">
+                    <span>Harga Terendah</span>
+                    <span id="rsMin">—</span>
+                </div>
+                <div class="ringkasan-item">
+                    <span>Harga Rata-rata</span>
+                    <span id="rsRata">—</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- TANDA TANGAN -->
+        <div class="tanda-tangan">
+            <div class="ttd-box">
+                <div class="ttd-kota-tanggal" id="ttdTanggal">Jakarta, — — —</div>
+                <div class="ttd-jabatan">Administrator Toko</div>
+                <div class="ttd-nama" id="ttdNama">( __________________ )</div>
+                <div class="ttd-nip">NIP / NIK: —</div>
+            </div>
+        </div>
+
+        <!-- CATATAN KAKI -->
+        <div class="catatan-kaki">
+            <span>StockAdmin — Sistem Manajemen Inventori</span>
+            <span id="footerGenerated">Dibuat: —</span>
+        </div>
+
+    </div>
+
+    <script>
+    // ─── Konfigurasi ────────────────────────────────
+    const API_URL = '';
+
+    // Format Rupiah menggunakan Intl.NumberFormat
+    const fmtRupiah = (angka) =>
+        new Intl.NumberFormat('id-ID', {
+            style: 'currency',
+            currency: 'IDR',
+            minimumFractionDigits: 0,
+            maximumFractionDigits: 0
+        }).format(angka);
+
+    // Format angka biasa
+    const fmtAngka = (angka) =>
+        new Intl.NumberFormat('id-ID').format(angka);
+
+    // Nomor laporan otomatis
+    function generateNomor() {
+        const d = new Date();
+        const bulan = String(d.getMonth() + 1).padStart(2, '0');
+        const tahun = d.getFullYear();
+        const urut  = String(d.getDate()).padStart(3, '0');
+        return `LAP/INV/${urut}/${bulan}/${tahun}`;
+    }
+
+    // Tanggal format Indonesia
+    function formatTanggal(dateObj) {
+        const opt = { day: 'numeric', month: 'long', year: 'numeric' };
+        return new Intl.DateTimeFormat('id-ID', opt).format(dateObj);
+    }
+
+    // ─── Muat Data dari API ──────────────────────────
+    async function muatLaporan() {
+        const token = localStorage.getItem('token_toko') || '';
+
+        try {
+            // Kirim token lewat header DAN query string sebagai fallback
+            const url = API_URL + 'cetak_laporan.php' + (token ? '?token=' + encodeURIComponent(token) : '');
+
+            const res = await fetch(url, {
+                method: 'GET',
+                headers: token ? { 'Authorization': 'Bearer ' + token } : {}
+            });
+
+            const json = await res.json();
+
+            if (json.status !== 'success') {
+                tampilError(json.message || 'Gagal memuat data laporan.');
+                return;
+            }
+
+            renderLaporan(json);
+
+        } catch (err) {
+            tampilError('Koneksi ke server gagal. Pastikan server menyala.');
+            console.error(err);
+        }
+    }
+
+    // ─── Render Data ke Halaman ──────────────────────
+    function renderLaporan(json) {
+        const { data, agregat, username, generated_at } = json;
+        const now = new Date();
+
+        // Meta info
+        document.getElementById('nomorLaporan').textContent   = generateNomor();
+        document.getElementById('tanggalCetak').textContent   = formatTanggal(now) + ' — ' + now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + ' WIB';
+        document.getElementById('dicetakOleh').textContent    = username.toUpperCase();
+        document.getElementById('ttdTanggal').textContent     = 'Jakarta, ' + formatTanggal(now);
+        document.getElementById('ttdNama').textContent        = '( ' + username.toUpperCase() + ' )';
+        document.getElementById('footerGenerated').textContent = 'Dicetak: ' + generated_at;
+
+        // Tabel isi
+        const tbody = document.getElementById('tabelIsiLaporan');
+        tbody.innerHTML = '';
+
+        if (!data.length) {
+            tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;padding:12px;color:#666;">Tidak ada data barang.</td></tr>';
+        } else {
+            data.forEach((item, idx) => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td class="center">${idx + 1}</td>
+                    <td>${item.nama_barang}</td>
+                    <td class="right">${fmtAngka(item.harga)}</td>
+                    <td class="right">${fmtAngka(item.harga)}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        // Baris total
+        const tfoot = document.getElementById('tabelFoot');
+        tfoot.innerHTML = `
+            <tr class="row-total">
+                <td colspan="2" style="font-weight:700;letter-spacing:0.04em;">TOTAL HARGA ASET</td>
+                <td class="right" colspan="2">${fmtRupiah(agregat.total_harga)}</td>
+            </tr>
+        `;
+
+        // Ringkasan
+        document.getElementById('rsTotal').textContent      = fmtAngka(agregat.total_item) + ' jenis';
+        document.getElementById('rsTotalHarga').textContent = fmtRupiah(agregat.total_harga);
+        document.getElementById('rsMax').textContent        = fmtRupiah(agregat.harga_tertinggi);
+        document.getElementById('rsMin').textContent        = fmtRupiah(agregat.harga_terendah);
+        document.getElementById('rsRata').textContent       = fmtRupiah(agregat.harga_rata_rata);
+
+        // Tampilkan kertas, action bar & sembunyikan loading
+        document.getElementById('loadingOverlay').style.display = 'none';
+        document.getElementById('paper').style.display          = 'block';
+        document.getElementById('actionBar').style.display      = 'flex';
+    }
+
+    // ─── Tampil Error ────────────────────────────────
+    function tampilError(pesan) {
+        document.getElementById('loadingOverlay').style.display = 'none';
+        document.getElementById('errorMsg').textContent = pesan;
+        document.getElementById('errorBox').style.display = 'block';
+    }
+
+    // ─── Jalankan ────────────────────────────────────
+    muatLaporan();
+    </script>
+
+</body>
+</html>

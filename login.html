@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login | Toko Dashboard</title>
+    <meta name="description" content="Login ke aplikasi manajemen toko Anda">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --bg:      #fdf2f8; /* pink background */
+            --bg-card: #ffffff;
+            --accent:  #f472b6;
+            --text:    #4b5563; /* text dark */
+            --muted:   #9ca3af;
+            --border:  rgba(244,114,182,0.3);
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: 'Outfit', sans-serif;
+            background-color: var(--bg);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--text);
+            padding: 20px;
+        }
+
+        /* Subtle glowing background */
+        body::before {
+            content: '';
+            position: fixed;
+            width: 400px; height: 400px;
+            background: radial-gradient(circle, rgba(244,114,182,0.15), transparent 70%);
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            border-radius: 50%;
+            filter: blur(80px);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        /* Centered Simple Card */
+        .login-card {
+            position: relative;
+            z-index: 1;
+            width: 100%;
+            max-width: 420px;
+            background: rgba(255,255,255,0.85);
+            border: 1px solid var(--border);
+            border-radius: 24px;
+            padding: 40px 32px;
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            box-shadow: 0 16px 40px rgba(244,114,182,0.15), inset 0 1px 0 rgba(255,255,255,0.5);
+            animation: fadeIn 0.6s ease forwards;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Header / Logo */
+        .header {
+            text-align: center;
+            margin-bottom: 32px;
+        }
+        .icon-box {
+            width: 60px; height: 60px;
+            background: linear-gradient(135deg, var(--accent), #fbcfe8);
+            border-radius: 16px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 28px;
+            margin: 0 auto 16px;
+            box-shadow: 0 0 20px rgba(244,114,182,0.3);
+        }
+        .title {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--text);
+            margin-bottom: 6px;
+        }
+        .subtitle {
+            font-size: 0.85rem;
+            color: var(--muted);
+        }
+
+        /* Form Inputs */
+        .input-group {
+            margin-bottom: 20px;
+        }
+        .input-label {
+            display: block;
+            font-size: 0.8rem;
+            font-weight: 500;
+            color: var(--muted);
+            margin-bottom: 8px;
+        }
+        .styled-input {
+            width: 100%;
+            background: rgba(255,255,255,0.5);
+            border: 1.5px solid rgba(244,114,182,0.2);
+            color: var(--text);
+            font-family: 'Outfit', sans-serif;
+            font-size: 0.95rem;
+            padding: 14px 16px;
+            border-radius: 12px;
+            outline: none;
+            transition: all 0.25s ease;
+        }
+        .styled-input::placeholder { color: var(--muted); opacity: 0.7; }
+        .styled-input:focus {
+            border-color: var(--accent);
+            background: rgba(244,114,182,0.03);
+            box-shadow: 0 0 0 3px rgba(244,114,182,0.1);
+        }
+
+        /* Button */
+        .btn-login {
+            width: 100%;
+            padding: 14px;
+            background: linear-gradient(135deg, var(--accent), #ec4899);
+            color: #ffffff;
+            font-family: 'Outfit', sans-serif;
+            font-size: 0.95rem;
+            font-weight: 700;
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            box-shadow: 0 4px 15px rgba(244,114,182,0.25);
+            margin-top: 10px;
+        }
+        .btn-login:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(244,114,182,0.4);
+        }
+        .btn-login:active { transform: translateY(0); }
+
+        /* Alert Box */
+        #alert {
+            border-radius: 10px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            padding: 12px;
+            margin-top: 16px;
+            text-align: center;
+            display: none;
+            border: 1px solid transparent;
+        }
+        #alert.bg-red-100 {
+            background: rgba(239,71,111,0.1);
+            color: #ff6b8a;
+            border-color: rgba(239,71,111,0.3);
+            display: block;
+        }
+        #alert.bg-green-100 {
+            background: rgba(6,214,160,0.1);
+            color: var(--accent);
+            border-color: rgba(6,214,160,0.3);
+            display: block;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="login-card">
+        <div class="header">
+            <div class="icon-box">🛍️</div>
+            <h1 class="title">Toko Dashboard</h1>
+            <p class="subtitle">Silakan login ke akun Anda</p>
+        </div>
+
+        <form id="formLogin">
+            <div class="input-group">
+                <label class="input-label" for="username">Username</label>
+                <input type="text" id="username" placeholder="Masukkan username"
+                    class="styled-input" autocomplete="username" required>
+            </div>
+            
+            <div class="input-group">
+                <label class="input-label" for="password">Password</label>
+                <input type="password" id="password" placeholder="Masukkan password"
+                    class="styled-input" autocomplete="current-password" required>
+            </div>
+
+            <button type="submit" class="btn-login" id="btnLogin">
+                Login
+            </button>
+        </form>
+
+        <p id="alert" class="hidden"></p>
+    </div>
+
+    <script src="login.js"></script>
+
+</body>
+</html>
